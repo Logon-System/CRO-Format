@@ -10,7 +10,8 @@
     - [Masque d'adresse et compatibilité EEPROM](#masque-dadresse-et-compatibilite-eeprom)
     - [Copie des ROMs dans la RAM](#copie-des-roms-dans-la-ram)
 6. [Traitement d'une adresse par le CPC](#traitement-dune-adresse-par-le-cpc)
-7. [Conclusion](#conclusion)
+7. [Traitement du format CRO par les émulateurs](#Traitement-du-format-CRO-par-les-émulateurs)
+8. [Conclusion](#conclusion)
 
 ---
 # Introduction
