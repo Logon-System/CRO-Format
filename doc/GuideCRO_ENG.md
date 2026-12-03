@@ -10,7 +10,8 @@
     - [Address Mask and EEPROM Compatibility](#address-mask-and-eeprom-compatibility)
     - [Copying ROMs to RAM](#copying-roms-to-ram)
 6. [Address Handling by the CPC](#address-handling-by-the-cpc)
-7. [Conclusion](#conclusion)
+7. [CRO Format Handling by Emulators](#CRO-Format-Handling-by-Emulators)
+8. [Conclusion](#conclusion)
 
 ---
 # Introduction
@@ -104,8 +105,6 @@ To activate listening, these two addresses must be read once in order. Then the 
 
 The **PICO GX** board currently supports the CRO format up to 512 KB of ROM.
 
-A protocol has been proposed to manage the ROM grouping possibilities of the format and to handle capacity expandability. Test CRO cartridges of 4, 8, and 16 MB are included in the CRO folder. The **CPC SE (Cpc Syntax Error)** and **Amspirit** emulators support the CRO format and have adopted group management based on the protocol defined in the document **CRO_Integration_Guide_for_Emulators.md**
-
 ![PICO GX et format CRO](../images/picogxcro.webp)
 ---
 # Practical Use: Managing CRO Files
@@ -188,6 +187,24 @@ Read formula, assuming MaskSizeCartridge represents the total size minus 1 of th
 See the example file in this folder.
 
 ---
+# CRO Format Handling by Emulators
+
+A protocol has been proposed to manage the ROM grouping possibilities of the format and to handle the capacity expandability of CPC+ cartridges.
+
+The group switching protocol is based on the protected mechanism of the PICO GX described earlier and uses new commands.
+
+Test CRO cartridges of 4, 8, and 16 MB are located in the CRO folder.
+
+The **CPC SE (Cpc Syntax Error)** and **Amspirit** emulators currently support the CRO format.
+
+They have adopted group management based on the protocol defined in the document **Guide_integration_CRO_emulateurs.md**
+
+![Amspirit CRO](../images/AmspiritCro.webp)
+
+![CPC Syntax Error CRO](../images/CpcSECro.webp)
+
+---
+
 # Conclusion
 
 This hierarchical organization of ROMs and groups in CRO files allows:  
