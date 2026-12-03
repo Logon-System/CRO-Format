@@ -107,10 +107,6 @@ La carte **PICO GX** supporte à l'heure actuelle le format CRO jusqu'à 512 k d
 
 ![PICO GX et format CRO](../images/picogxcro.webp)
 
-Un protocole a été proposé pour gérer les possibilités de groupements de ROMS du format et gérer les possibilité d'extensibilité de capacité. Des cartouches CRO de test de 4, 8 et 16 Mio sont présentes dans le dossier CRO). Les émulateurs **CPC SE (Cpc Syntax Error)** et **Amspirit** supportent le format CRO et ont adopté la gestion de groupe basée sur le protocole défini dans le document **Guide_integration_CRO_emulateurs.md**
-
-![Amspirit CRO](../images/AmspiritCro.webp)
-![CPC Syntax Error CRO](../images/CpcSECro.webp)
 ---
 
 # En pratique : gestion des fichiers CRO
@@ -193,6 +189,23 @@ Formule de lecture, en considérant que MaskSizeCartridge représente la taille 
 `CurrentGroup` résulte d'une commande **GROUPSELECT** passée à la carte.
 
 Voir le fichier d'exemples dans ce dossier.
+
+---
+
+# Traitement du format CRO par les émulateurs
+
+Un protocole a été proposé pour gérer les possibilités de groupements de ROMS du format et gérer les possibilités d'extensibilité de capacité des cartouches du CPC+.
+
+Le protocole de changement de groupe est basé sur le mécanisme protégé de la PICO GX décrit avant et utilise de nouvelles commandes. 
+
+Des cartouches CRO de test de 4, 8 et 16 Mio sont présentes dans le dossier CRO). 
+
+Les émulateurs **CPC SE (Cpc Syntax Error)** et **Amspirit** supportent actuellement le format CRO.
+
+Ils ont adopté la gestion de groupe basée sur le protocole défini dans le document **Guide_integration_CRO_emulateurs.md**
+
+![Amspirit CRO](../images/AmspiritCro.webp)
+![CPC Syntax Error CRO](../images/CpcSECro.webp)
 
 ---
 
