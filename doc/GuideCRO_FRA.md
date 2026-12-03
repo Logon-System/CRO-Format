@@ -107,7 +107,7 @@ La carte **PICO GX** supporte à l'heure actuelle le format CRO jusqu'à 512 k d
 
 Un protocole a été proposé pour gérer les possibilités de groupements de ROMS du format et gérer les possibilité d'extensibilité de capacité. Des cartouches CRO de test de 4, 8 et 16 Mio sont présentes dans le dossier CRO). Les émulateurs **CPC SE (Cpc Syntax Error)** et **Amspirit** supportent le format CRO et ont adopté la gestion de groupe basée sur le protocole défini dans le document **Guide_integration_CRO_emulateurs.md**
 
-![PICO GX et format CRO](./images/picogxcro.webp)
+![PICO GX et format CRO](../images/picogxcro.webp)
 ---
 
 # En pratique : gestion des fichiers CRO
