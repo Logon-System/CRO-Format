@@ -92,7 +92,7 @@ Note: this information is tentative as it comes from reverse engineering on CprS
 ---
 ## PICO GX Board
 
-A board currently in development, the PICO GX, uses the following method:
+The PICO GX uses the following method:
 
 A sequence of reads from two 19-bit addresses puts the board in listening mode for a command number and parameter:  
 #0133C (ROM 0, #133C) (00000 0001001100111100)  
@@ -102,6 +102,11 @@ To activate listening, these two addresses must be read once in order. Then the 
 
 (*) It is currently unknown whether the 5 least significant bits are considered. The command number is determined from the low bits of the two 19-bit read addresses.
 
+The **PICO GX** board currently supports the CRO format up to 512 KB of ROM.
+
+A protocol has been proposed to manage the ROM grouping possibilities of the format and to handle capacity expandability. Test CRO cartridges of 4, 8, and 16 MB are included in the CRO folder. The **CPC SE (Cpc Syntax Error)** and **Amspirit** emulators support the CRO format and have adopted group management based on the protocol defined in the document **CRO_Integration_Guide_for_Emulators.md**
+
+![PICO GX et format CRO](../images/picogxcro.webp)
 ---
 # Practical Use: Managing CRO Files
 
