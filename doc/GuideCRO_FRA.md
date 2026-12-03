@@ -104,10 +104,12 @@ Pour activer l'écoute de la carte, il faut lire une fois ces deux adresses dans
 (*) Je ne sais pas à cette heure si les 5 bits de poids faible sont pris en compte. Le numéro de commande est déterminé grâce au poids faible de l'adresse de lecture de deux adresses 19 bits.
 
 La carte **PICO GX** supporte à l'heure actuelle le format CRO jusqu'à 512 k de ROM. 
+![PICO GX et format CRO](../images/picogxcro.webp)
 
 Un protocole a été proposé pour gérer les possibilités de groupements de ROMS du format et gérer les possibilité d'extensibilité de capacité. Des cartouches CRO de test de 4, 8 et 16 Mio sont présentes dans le dossier CRO). Les émulateurs **CPC SE (Cpc Syntax Error)** et **Amspirit** supportent le format CRO et ont adopté la gestion de groupe basée sur le protocole défini dans le document **Guide_integration_CRO_emulateurs.md**
 
-![PICO GX et format CRO](../images/picogxcro.webp)
+![Amspirit CRO](../images/AmspiritCro.webp)
+![CPC Syntax Error CRO](../images/CpcSECro.webp)
 ---
 
 # En pratique : gestion des fichiers CRO
