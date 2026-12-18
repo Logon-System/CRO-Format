@@ -231,7 +231,7 @@ A machine imposed by the user must **never** be overridden against their will. L
 
 **Choosing a model within the mask: "who can do more can do less".** Recommended order: 6128+, 6128, 464+, 664, 464, GX4000. The 6128+ (128 KB of RAM, disc drive, ASIC) runs everything a 464+ or a GX4000 runs: the emulator therefore avoids those two when the choice is free. This order applies **inside what the author declared**: if the mask contains only the 464+, take the 464+.
 
-**Heuristic (step 3)**: groups of 32 pages or fewer, `GMSK` ≤ `0x7FFFF`, `RPHY` ≤ 31 and at least one `BANKABLE` ROM suggest a Plus cartridge. This is a **weak clue** (bankable also works on classic CPCs); it must only trigger a proposal.
+**Heuristic (step 3)**: `GMSK` ≤ `0x7FFFF`, every `RPHY` ≤ 31 and at least one `BANKABLE` ROM suggest a Plus cartridge. This is a **weak clue** (bankable also works on classic CPCs); it must only trigger a proposal.
 
 ### 3.6 Reference code
 
@@ -380,9 +380,17 @@ This check does not detect a program that would expect a particular interface wh
 
 ## 5. Several groups: group selection
 
-### 5.1 The model: a window of 32 ROMs (512 KB)
+### 5.1 The model: group, base and 512 KB window
 
-A `GRRO` group appears to the CPC+ as a **window of 32 ROMs** (512 KB, 19 address bits). Group selection **moves this window** within the ROM memory, like segmentation. "Who can do more can do less": a group of fewer than 32 ROMs is the same object, with a shorter useful part; the `GMSK` mask limits or repeats its content.
+A `GRRO` group is a **set of ROMs**. The format sets **no fixed size**: a group may hold a handful of ROMs or many. Depending on its content it can describe, for example:
+
+- a **Plus cartridge**: bankable ROMs addressed by physical page (`RPHY`). The CPC+ cartridge port shows at most 32 pages of 16 KB at once (19 address bits = 512 KB);
+- a **set of ROMs for a classic CPC**: low, high and Multiface II ROMs;
+- a **small group**: for example 4 groups of 8 ROMs instead of a single group of 32, as in the CRO Guide.
+
+**[INFO]** An existing implementation: CPC Syntax Error's documentation treats a group of bankable ROMs as a Plus cartridge and a group of low, high and Multiface II ROMs as a ROM set for a classic CPC. When a CRO has several groups, it asks which one to run.
+
+What group selection moves is not the group itself but the **window** the CPC+ sees. `GROUPSELECT` sets the **base** of the selected group inside the board's memory, so that the 512 KB window starts at that group's first page — like segmentation (CRO Guide).
 
 For each group the emulator keeps three values:
 
@@ -392,7 +400,9 @@ For each group the emulator keeps three values:
 
 **Effective address = `(address & Mask) + Base`.**
 
-The **group active at start-up** is the first group of the file (not necessarily `GNUM` = 0).
+Beyond the last ROM of a group, the window shows whatever follows in memory (typically the next group's data) unless `GMSK` limits or repeats the content (§5.2). A ROM whose physical number is above 31 cannot be reached through a CPC+ cartridge window: such a group needs another interface (§4).
+
+**Initial group** — **[PROPOSAL]**: the specification does not say which group is active at start-up. Recommendation: the group numbered 0 if there is one, otherwise the first group of the file (CPC Syntax Error does the same).
 
 Why groups of 8 ROMs rather than a single one of 32: only the first 8 pages can serve as lower ROM; several small groups make it possible to exploit this flexibility **[INFO]** *CRO Guide*.
 
@@ -449,11 +459,9 @@ bool layoutCro(const CroFile& f, uint32_t capacityBytes, Layout& L, std::string&
 }
 ```
 
-### 5.3 Switching protocol (PicoGX system) — **[PROPOSAL]**
+### 5.3 Switching protocol (PicoGX system)
 
-> The PicoGX's 512 KB block selector, which is already documented, offers only 3 fixed positions. The commands below generalise that principle to the groups of a CRO. At the time of writing they are **proposed** to the card's designer and are **not part** of its public documentation. They are used here as a **reference protocol** for an emulation.
-
-**Communication principle (documented)**: a cartridge has no write line. Everything goes through **address reads**:
+>**Communication principle (documented)**: a cartridge has no write line. Everything goes through **address reads**:
 
 1. read `&133C`, then `&25C4`, **consecutive, with no other cartridge read between them**;
 2. the address read **next** is the **command number**;
@@ -461,7 +469,7 @@ bool layoutCro(const CroFile& f, uint32_t capacityBytes, Layout& L, std::string&
 
 If cartridge bank 0 is mapped at `&4000` or `&8000`, add that offset to **all** addresses (for example `&533C` and `&65C4` for `&4000`).
 
-**Proposed commands**:
+**Commands**:
 
 | Command | No. | Parameter | Effect |
 |---|---|---|---|
@@ -503,7 +511,12 @@ enum GroupStatus : uint8_t { StOk = 0x00, StUnknownId = 0x01, StNoCro = 0x02 };
 
 class CroCartridge {
 public:
-    explicit CroCartridge(Layout l) : L(std::move(l)) { if (!L.groups.empty()) select(0); else status = StNoCro; }
+    explicit CroCartridge(Layout l) : L(std::move(l)) {
+        if (L.groups.empty()) { status = StNoCro; return; }
+        size_t first = 0;                                    // initial group: GNUM 0 if present, otherwise the first group of the file
+        for (size_t i = 0; i < L.groups.size(); ++i) if (L.groups[i].number == 0) { first = i; break; }
+        select(first);
+    }
 
     // 'a' = CARTRIDGE address: CPU address minus the offset where bank 0 is mapped (0, &4000 or &8000).
     uint8_t read(uint32_t a) {
@@ -605,7 +618,7 @@ Usage: go from group 0 to group 1, then check.
 | CRO without hint or clue | Current machine | Current machine | Current machine |
 | "Ignore the hint" option enabled | Falls back on the heuristic (confirmation) | Same | Nothing |
 | CRO whose numbers exceed the interface | Proposes enabling the expansion or a partial load, **never silently** | Same | Same |
-| Multi-group CRO on an interface without a group command | First group active, group selector offered | Same | Same |
+| Multi-group CRO on an interface without a group command | Initial group active, group selector offered | Same | Same |
 
 ---
 
@@ -645,12 +658,14 @@ Open points:
 2. `Base` computation rule: max `RPHY` + 1 (this guide) or the number of ROMs in the group. The two coincide when the `RPHY` values are contiguous from 0.
 3. `GNUM` limited to 0–255 by the one-byte parameter.
 4. Final name and value of the machine-hint chunk.
+5. Which group is active at start-up (this guide recommends the group numbered 0, otherwise the first one).
 
 ---
 
 ## 9. References
 
-- CRO format: `README.md` and `GuideCRO_ENG.md` (format author).
+- CRO format (README, CRO Guide, sample files, ROM manager): `https://github.com/Logon-System/CRO-Format`.
+- An existing CRO implementation (groups, cartridge vs classic ROM set): `https://github.com/WacKEDmaN/CPCSyntaxError/wiki/Cartridges-and-CRO-Files`.
 - PicoGX, communication protocol and block selector: `https://github.com/Neo2003/PicoGX` (`Programming.md`).
 - Snapshots ("CPC type" field): `https://www.cpcwiki.eu/index.php/Snapshot`.
 - ROMs and selection: `https://www.cpcwiki.eu/index.php/ROM`.

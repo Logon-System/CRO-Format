@@ -231,7 +231,7 @@ Une machine imposée ne doit **jamais** être écrasée contre la volonté de l'
 
 **Choix du modèle dans le masque : « qui peut le plus peut le moins ».** Ordre recommandé : 6128+, 6128, 464+, 664, 464, GX4000. Le 6128+ (128 Ko de RAM, lecteur, ASIC) fait tourner tout ce que font un 464+ ou une GX4000 : l'émulateur évite donc ces deux modèles quand le choix est libre. Cet ordre s'applique **à l'intérieur de ce que l'auteur a déclaré** : si le masque ne contient que le 464+, on prend le 464+.
 
-**Heuristique (étape 3)** : groupes de 32 pages ou moins, `GMSK` ≤ `0x7FFFF`, `RPHY` ≤ 31 et au moins une ROM `BANKABLE` évoquent une cartouche Plus. Il s'agit d'un **indice faible** (le bankable fonctionne aussi sur CPC classique) ; elle ne doit déclencher qu'une proposition.
+**Heuristique (étape 3)** : `GMSK` ≤ `0x7FFFF`, tous les `RPHY` ≤ 31 et au moins une ROM `BANKABLE` évoquent une cartouche Plus. Il s'agit d'un **indice faible** (le bankable fonctionne aussi sur CPC classique) ; elle ne doit déclencher qu'une proposition.
 
 ### 3.6 Code de référence
 
@@ -380,9 +380,17 @@ Ce contrôle ne détecte pas un programme qui attendrait une interface particuli
 
 ## 5. Plusieurs groupes : sélection de groupe
 
-### 5.1 Le modèle : fenêtre de 32 ROMs (512 Ko)
+### 5.1 Le modèle : groupe, base et fenêtre de 512 Ko
 
-Un groupe `GRRO` se présente au CPC+ comme une **fenêtre de 32 ROMs** (512 Ko, 19 bits d'adresse). La sélection de groupe **déplace cette fenêtre** dans la mémoire des ROMs, à la manière d'une segmentation. « Qui peut le plus peut le moins » : un groupe de moins de 32 ROMs est le même objet, avec une partie utile plus courte ; le masque `GMSK` limite ou répète le contenu.
+Un groupe `GRRO` est un **ensemble de ROMs**. Le format n'impose **aucune taille fixe** : un groupe peut contenir quelques ROMs ou beaucoup. Selon son contenu, il peut décrire par exemple :
+
+- une **cartouche Plus** : des ROMs bankables adressées par page physique (`RPHY`). Le port cartouche du CPC+ montre au plus 32 pages de 16 Ko à la fois (19 bits d'adresse = 512 Ko) ;
+- un **jeu de ROMs pour CPC classique** : ROMs basse, haute et Multiface II ;
+- un **petit groupe** : par exemple 4 groupes de 8 ROMs plutôt qu'un seul groupe de 32, comme dans le Guide CRO.
+
+**[INFO]** Une implémentation existante : la documentation de CPC Syntax Error traite un groupe de ROMs bankables comme une cartouche Plus, et un groupe de ROMs basse, haute et Multiface II comme un jeu de ROMs pour CPC classique. Quand un CRO contient plusieurs groupes, il demande lequel exécuter.
+
+Ce que la sélection de groupe déplace n'est pas le groupe lui-même mais la **fenêtre** que voit le CPC+. `GROUPSELECT` positionne la **base** du groupe choisi dans la mémoire de la carte, de sorte que la fenêtre de 512 Ko commence à la première page de ce groupe, à la manière d'une segmentation (Guide CRO).
 
 Pour chaque groupe, l'émulateur retient trois valeurs :
 
@@ -392,7 +400,9 @@ Pour chaque groupe, l'émulateur retient trois valeurs :
 
 **Adresse effective = `(adresse & Mask) + Base`.**
 
-Le **groupe actif au démarrage** est le premier groupe du fichier (pas forcément `GNUM` = 0).
+Au-delà de la dernière ROM d'un groupe, la fenêtre montre ce qui suit en mémoire (en général les données du groupe suivant), sauf si `GMSK` limite ou répète le contenu (§5.2). Une ROM dont le numéro physique dépasse 31 n'est pas atteignable par une fenêtre de cartouche CPC+ : un tel groupe demande une autre interface (§4).
+
+**Groupe initial** — **[PROPOSITION]** : la spécification ne dit pas quel groupe est actif au démarrage. Recommandation : le groupe de numéro 0 s'il existe, sinon le premier groupe du fichier (CPC Syntax Error fait de même).
 
 Intérêt des groupes de 8 ROMs plutôt qu'un seul de 32 : seules les 8 premières pages peuvent servir de ROM basse ; plusieurs petits groupes permettent d'exploiter cette souplesse **[INFO]** *Guide CRO*.
 
@@ -449,11 +459,9 @@ bool layoutCro(const CroFile& f, uint32_t capacityBytes, Layout& L, std::string&
 }
 ```
 
-### 5.3 Protocole de commutation (système PicoGX) — **[PROPOSITION]**
+### 5.3 Protocole de commutation (système PicoGX) 
 
-> Le sélecteur de bloc de 512 Ko de la PicoGX, déjà documenté, ne propose que 3 positions fixes. Les commandes ci-dessous généralisent ce principe aux groupes d'un CRO. Au moment de la rédaction, elles sont **proposées** au concepteur de la carte et **ne font pas partie** de sa documentation publique. Elles servent ici de **protocole de référence** pour une émulation.
-
-**Principe de communication (documenté)** : une cartouche n'a pas de ligne d'écriture. Tout passe par des **lectures d'adresses** :
+> **Principe de communication (documenté)** : une cartouche n'a pas de ligne d'écriture. Tout passe par des **lectures d'adresses** :
 
 1. lecture de `&133C`, puis de `&25C4`, **consécutives, sans aucune autre lecture de cartouche entre elles** ;
 2. l'adresse lue **ensuite** est le **numéro de commande** ;
@@ -461,12 +469,12 @@ bool layoutCro(const CroFile& f, uint32_t capacityBytes, Layout& L, std::string&
 
 Si la bank 0 de la cartouche est mappée à `&4000` ou `&8000`, ajouter ce décalage à **toutes** les adresses (par exemple `&533C` et `&65C4` pour `&4000`).
 
-**Commandes proposées** :
+**Commandes** :
 
-| Commande | N° | Paramètre | Effet |
-|---|---|---|---|
-| `CMD_GROUPSELECT` | `0x10` | Lecture suivante : **octet de poids faible de l'adresse = `GNUM`** (0–255) | Active le groupe de ce `GNUM`. Commutation immédiate. |
-| `CMD_GROUPQUERY` | `0x11` | aucun | Les **2 lectures cartouche suivantes** renvoient : le `GNUM` actif, puis le statut. Ensuite, lectures normales. |
+| Commande          | N°     | Paramètre                                                                  | Effet                                                                                                           |
+| ----------------- | ------ | -------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `CMD_GROUPSELECT` | `0x10` | Lecture suivante : **octet de poids faible de l'adresse = `GNUM`** (0–255) | Active le groupe de ce `GNUM`. Commutation immédiate.                                                           |
+| `CMD_GROUPQUERY`  | `0x11` | aucun                                                                      | Les **2 lectures cartouche suivantes** renvoient : le `GNUM` actif, puis le statut. Ensuite, lectures normales. |
 
 **Statuts** (dernière commande de groupe) :
 
@@ -503,7 +511,12 @@ enum GroupStatus : uint8_t { StOk = 0x00, StUnknownId = 0x01, StNoCro = 0x02 };
 
 class CroCartridge {
 public:
-    explicit CroCartridge(Layout l) : L(std::move(l)) { if (!L.groups.empty()) select(0); else status = StNoCro; }
+    explicit CroCartridge(Layout l) : L(std::move(l)) {
+        if (L.groups.empty()) { status = StNoCro; return; }
+        size_t first = 0;                                    // groupe initial : GNUM 0 s'il existe, sinon le premier groupe du fichier
+        for (size_t i = 0; i < L.groups.size(); ++i) if (L.groups[i].number == 0) { first = i; break; }
+        select(first);
+    }
 
     // 'a' = adresse CARTOUCHE : adresse CPU moins l'offset où la bank 0 est mappée (0, &4000 ou &8000).
     uint8_t read(uint32_t a) {
@@ -605,7 +618,7 @@ Le `di` / `ei` protège la séquence d'une interruption qui insèrerait une lect
 | CRO sans indication ni indice | Machine courante | Machine courante | Machine courante |
 | Option « ignorer l'indication » activée | Retombe sur l'heuristique (confirmation) | Idem | Rien |
 | CRO dont les numéros dépassent l'interface | Propose d'activer l'extension ou de charger partiellement, **sans silence** | Idem | Idem |
-| CRO de plusieurs groupes sur interface sans commande de groupe | Premier groupe actif, sélecteur de groupe proposé | Idem | Idem |
+| CRO de plusieurs groupes sur interface sans commande de groupe | Groupe initial actif, sélecteur de groupe proposé | Idem | Idem |
 
 ---
 
@@ -645,12 +658,14 @@ Points ouverts :
 2. Règle de calcul de `Base` : `RPHY` max + 1 (ce guide) ou nombre de ROMs du groupe. Les deux coïncident quand les `RPHY` sont contigus depuis 0.
 3. `GNUM` limité à 0–255 par le paramètre d'un octet.
 4. Nom et valeur définitifs du chunk d'indication de machine.
+5. Quel groupe est actif au démarrage (ce guide recommande le groupe numéro 0, sinon le premier).
 
 ---
 
 ## 9. Références
 
-- Format CRO : `README.md` et `GuideCRO_ENG.md` (auteur du format).
+- Format CRO (README, Guide CRO, fichiers d'exemple, gestionnaire de ROMs) : `https://github.com/Logon-System/CRO-Format`.
+- Une implémentation CRO existante (groupes, cartouche ou jeu de ROMs classique) : `https://github.com/WacKEDmaN/CPCSyntaxError/wiki/Cartridges-and-CRO-Files`.
 - PicoGX, protocole de communication et sélecteur de bloc : `https://github.com/Neo2003/PicoGX` (`Programming.md`).
 - Snapshots (champ « CPC type ») : `https://www.cpcwiki.eu/index.php/Snapshot`.
 - ROMs et sélection : `https://www.cpcwiki.eu/index.php/ROM`.
